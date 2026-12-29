@@ -24,19 +24,18 @@ jobs:
         id: find-dir
         run: |
           if ls *.zip 1> /dev/null 2>&1; then
-            echo "Descompactando arquivo ZIP encontrado..."
             unzip -o "*.zip" -d extracted_mod
           fi
 
           BUILD_FILE=$(find . -name "build.gradle" -o -name "build.gradle.kts" | head -n 1)
           if [ -z "$BUILD_FILE" ]; then
-            echo "ERRO: Nenhum build.gradle encontrado nem fora nem dentro do ZIP!"
+            echo "ERRO: Nenhum build.gradle encontrado!"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          PROJECT_DIR=$(dirname "$(realpath "$BUILD_FILE")")
           echo "dir=$PROJECT_DIR" >> $GITHUB_OUTPUT
-          echo "Projeto pronto em: $PROJECT_DIR"
+          echo "Pasta absoluta do projeto: $PROJECT_DIR"
 
       - name: Configurar JDK 17
         uses: actions/setup-java@v4
@@ -56,19 +55,22 @@ jobs:
           build-root-directory: ${{ steps.find-dir.outputs.dir }}
           arguments: build
 
-      - name: Limpar arquivos auxiliares da build
+      - name: Separar JAR final do mod
         working-directory: ${{ steps.find-dir.outputs.dir }}
         run: |
-          rm -f build/libs/*-sources.jar
-          rm -f build/libs/*-dev.jar
-          rm -f build/libs/*-all.jar
+          mkdir -p "$GITHUB_WORKSPACE/release_output"
+          find build -type f -name "*.jar" ! -name "*-sources.jar" ! -name "*-dev.jar" ! -name "*-all.jar" ! -name "*wrapper*" -exec cp {} "$GITHUB_WORKSPACE/release_output/" \;
+          ls -la "$GITHUB_WORKSPACE/release_output/"
 
       - name: Criar Release e Anexar o Mod
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: ${{ steps.find-dir.outputs.dir }}/build/libs/*.jar
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Última Build (Dev)' }}
+          files: release_output/*.jar
+          fail_on_unmatched_files: true
           generate_release_notes: true
+
 
 
 
