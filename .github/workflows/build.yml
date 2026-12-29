@@ -20,12 +20,23 @@ jobs:
       - name: Baixar código do repositório
         uses: actions/checkout@v4
 
-      - name: Encontrar pasta do projeto
+      - name: Descompactar ZIP e encontrar projeto
         id: find-dir
         run: |
-          PROJECT_DIR=$(dirname $(find . -name "build.gradle" -o -name "build.gradle.kts" | head -n 1))
+          if ls *.zip 1> /dev/null 2>&1; then
+            echo "Descompactando arquivo ZIP encontrado..."
+            unzip -o "*.zip" -d extracted_mod
+          fi
+
+          BUILD_FILE=$(find . -name "build.gradle" -o -name "build.gradle.kts" | head -n 1)
+          if [ -z "$BUILD_FILE" ]; then
+            echo "ERRO: Nenhum build.gradle encontrado nem fora nem dentro do ZIP!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
           echo "dir=$PROJECT_DIR" >> $GITHUB_OUTPUT
-          echo "Pasta encontrada: $PROJECT_DIR"
+          echo "Projeto pronto em: $PROJECT_DIR"
 
       - name: Configurar JDK 17
         uses: actions/setup-java@v4
@@ -58,5 +69,6 @@ jobs:
         with:
           files: ${{ steps.find-dir.outputs.dir }}/build/libs/*.jar
           generate_release_notes: true
+
 
 
