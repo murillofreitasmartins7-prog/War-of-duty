@@ -1,0 +1,51 @@
+name: Build and Release Mod
+
+on:
+  # Roda automaticamente ao criar uma tag que começa com 'v' (ex: v1.0.0)
+  push:
+    tags:
+      - 'v*'
+  # Permite rodar manualmente pela aba "Actions" no GitHub
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      # Configura o Java 17 (Padrão para Minecraft 1.18 a 1.20.4)
+      # Se o seu mod for para Minecraft 1.20.5 ou superior, mude java-version para '21'
+      - name: Configurar JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Dar permissão de execução ao Gradlew
+        run: chmod +x gradlew
+        continue-on-error: true
+
+      - name: Configurar e Compilar com Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          arguments: build
+
+      # Remove os arquivos -sources.jar ou -dev.jar para subir apenas o mod final
+      - name: Limpar arquivos auxiliares da build
+        run: |
+          rm -f build/libs/*-sources.jar
+          rm -f build/libs/*-dev.jar
+          rm -f build/libs/*-all.jar
+
+      - name: Criar Release e Anexar o Mod
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: build/libs/*.jar
+          generate_release_notes: true
